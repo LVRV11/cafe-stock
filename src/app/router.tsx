@@ -2,8 +2,16 @@ import { createBrowserRouter } from 'react-router'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { ProtectedRoute } from '@/features/auth/ProtectedRoute'
+import { WeeklyPlanPage } from '@/features/plan/WeeklyPlanPage'
+import { CategoriesPage } from '@/features/products/CategoriesPage'
+import { ProductsPage } from '@/features/products/ProductsPage'
+import { SettingsPage } from '@/features/settings/SettingsPage'
+import { SupplierFormPage } from '@/features/suppliers/SupplierFormPage'
+import { SuppliersPage } from '@/features/suppliers/SuppliersPage'
 import { AppLayout } from './AppLayout'
 import { NotFound } from './StatusPages'
+
+const adminOnly = (el: React.ReactNode) => <ProtectedRoute minRole="admin">{el}</ProtectedRoute>
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -15,6 +23,13 @@ export const router = createBrowserRouter([
     ),
     children: [
       { index: true, element: <DashboardPage /> },
+      { path: 'products', element: <ProductsPage /> },
+      { path: 'categories', element: adminOnly(<CategoriesPage />) },
+      { path: 'suppliers', element: <SuppliersPage /> },
+      { path: 'suppliers/new', element: adminOnly(<SupplierFormPage />) },
+      { path: 'suppliers/:id', element: adminOnly(<SupplierFormPage />) },
+      { path: 'plan', element: <WeeklyPlanPage /> },
+      { path: 'settings', element: adminOnly(<SettingsPage />) },
       { path: '*', element: <NotFound /> },
     ],
   },

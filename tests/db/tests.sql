@@ -270,3 +270,55 @@ do $$ begin
   exception when insufficient_privilege then null;
   end;
 end $$;
+
+-- Phase 2 ------------------------------------------------------------------------
+reset role;
+update public.profiles set is_active = true where id = :employee;
+set role authenticated;
+
+select set_config('request.jwt.claim.sub', :manager, false);
+do $$ begin
+  begin
+    perform public.load_demo_data('00000000-0000-0000-0000-0000000000c1');
+    raise exception 'manager must not load demo data';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+select set_config('request.jwt.claim.sub', :admin, false);
+do $$ declare r jsonb; pid uuid; begin
+  perform public.load_demo_data('00000000-0000-0000-0000-0000000000c1');
+  assert (select count(*) from public.suppliers where is_demo) = 4, 'demo suppliers (3 + fixture)';
+  assert (select count(*) from public.products where is_demo and name like '[DEMO]%') = 20, '20 demo products';
+  assert (select count(*) from public.weekly_consumption_plans wp join public.products p on p.id = wp.product_id where p.name like '[DEMO]%') = 140;
+  begin
+    perform public.load_demo_data('00000000-0000-0000-0000-0000000000c1');
+    raise exception 'second load must fail';
+  exception when raise_exception then
+    if sqlerrm <> 'demo_already_loaded' then raise; end if;
+  end;
+
+  -- schedule replace is atomic and complete
+  perform public.save_supplier_schedule('00000000-0000-0000-0000-0000000000e1',
+    '[{"order_weekday":2,"lead_days":2,"cutoff_time":"10:00"},{"order_weekday":4,"lead_days":1,"cutoff_time":null}]');
+  assert (select count(*) from public.supplier_order_schedules where supplier_id = '00000000-0000-0000-0000-0000000000e1') = 2;
+
+  -- weekly plan: stale value is reported, not overwritten
+  select id into pid from public.products where name = '[DEMO] Chicken breast';
+  r := public.save_weekly_plan('00000000-0000-0000-0000-0000000000c1',
+    jsonb_build_array(jsonb_build_object('product_id', pid, 'weekday', 1, 'qty', 16, 'loaded_qty', 15)));
+  assert (r ->> 'saved')::int = 1, 'saved';
+  r := public.save_weekly_plan('00000000-0000-0000-0000-0000000000c1',
+    jsonb_build_array(jsonb_build_object('product_id', pid, 'weekday', 1, 'qty', 99, 'loaded_qty', 15)));
+  assert (r ->> 'saved')::int = 0 and jsonb_array_length(r -> 'conflicts') = 1, 'conflict reported';
+  assert (select qty from public.weekly_consumption_plans where product_id = pid and weekday = 1) = 16, 'not overwritten';
+
+  -- copy plan overrides between weeks
+  insert into public.plan_overrides (cafe_id, product_id, date, qty) values ('00000000-0000-0000-0000-0000000000c1', pid, '2026-12-24', 40);
+  assert public.copy_plan_overrides('00000000-0000-0000-0000-0000000000c1', '2026-12-21', '2026-12-28') = 1;
+  assert (select qty from public.plan_overrides where product_id = pid and date = '2026-12-31') = 40;
+
+  perform public.delete_demo_data('00000000-0000-0000-0000-0000000000c1');
+  assert (select count(*) from public.products where is_demo) = 0, 'demo products removed';
+  assert (select count(*) from public.suppliers where is_demo) = 0, 'demo suppliers removed';
+end $$;
