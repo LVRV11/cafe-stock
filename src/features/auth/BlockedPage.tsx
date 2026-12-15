@@ -16,6 +16,11 @@ export function BlockedPage() {
     <div className="flex min-h-svh items-center justify-center p-6">
       <div className="max-w-sm space-y-4 text-center">
         <p className="text-sm">{text}</p>
+        {state.status === 'error' && (
+          <p className="break-all text-xs text-muted-foreground">
+            {String((state.error as { message?: string })?.message ?? state.error)}
+          </p>
+        )}
         <div className="flex justify-center gap-2">
           {state.status === 'error' && <Button onClick={reload}>{t('errors.retry')}</Button>}
           <Button variant="outline" onClick={() => void signOut()}>

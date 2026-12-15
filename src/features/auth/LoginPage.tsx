@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { BlockedPage } from './BlockedPage'
 import { useAuth } from './useAuth'
 
 export function LoginPage() {
@@ -26,6 +27,10 @@ export function LoginPage() {
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({ resolver: zodResolver(schema) })
+
+  // Signed in but the account cannot be used (no cafe, deactivated, load error):
+  // show why instead of silently staying on the form.
+  if (state.status === 'blocked' || state.status === 'error') return <BlockedPage />
 
   if (state.status === 'ready') {
     const from = (location.state as { from?: string } | null)?.from ?? '/'
@@ -65,8 +70,8 @@ export function LoginPage() {
                 {formError}
               </p>
             )}
-            <Button type="submit" className="w-full" disabled={isSubmitting}>
-              {isSubmitting ? t('auth.submitting') : t('auth.submit')}
+            <Button type="submit" className="w-full" disabled={isSubmitting || state.status === 'loading'}>
+              {isSubmitting || state.status === 'loading' ? t('auth.submitting') : t('auth.submit')}
             </Button>
           </form>
         </CardContent>
