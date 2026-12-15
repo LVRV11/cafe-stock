@@ -60,13 +60,13 @@ tests/db/                    тесты RLS и RPC на PostgreSQL
    отметьте *Auto Confirm User*).
 6. Откройте `supabase/seed/bootstrap.sql`, впишите его email и название кафе, выполните в **SQL Editor**.
 7. Ключи для фронтенда: **Project Settings → API** (или **Data API**):
-   `Project URL` и `anon public` key. Ключ `service_role` во фронтенд **не** вставляйте никогда.
+   `Project URL` и publishable key (`sb_publishable_…`, в старых проектах — `anon public`). Ключ `service_role` во фронтенд **не** вставляйте никогда.
 
 ## Запуск локально
 
 ```bash
 npm install
-cp .env.example .env.local   # впишите URL и anon key
+cp .env.example .env.local   # впишите URL и publishable key
 npm run dev                  # http://localhost:5173
 ```
 
