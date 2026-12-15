@@ -1,0 +1,90 @@
+{
+  "app": { "name": "CAFE STOCK", "tagline": "Inventory & procurement" },
+  "nav": {
+    "dashboard": "Dashboard",
+    "stockCheck": "Stock Check",
+    "calculate": "Calculate Orders",
+    "orders": "Orders",
+    "products": "Products",
+    "suppliers": "Suppliers",
+    "weeklyPlan": "Weekly Plan",
+    "history": "Order History",
+    "users": "Users",
+    "signOut": "Sign out",
+    "menu": "Menu"
+  },
+  "roles": { "admin": "Admin", "manager": "Manager", "employee": "Employee" },
+  "auth": {
+    "title": "Sign in",
+    "subtitle": "Use the account your administrator created for you.",
+    "email": "Email",
+    "password": "Password",
+    "submit": "Sign in",
+    "submitting": "Signing in…",
+    "invalid": "Wrong email or password.",
+    "noMembership": "Your account is not linked to a cafe yet. Ask your administrator to add you.",
+    "inactive": "Your account has been deactivated. Ask your administrator.",
+    "emailRequired": "Enter your email",
+    "passwordRequired": "Enter your password"
+  },
+  "errors": {
+    "generic": "Something went wrong. Try again.",
+    "network": "No connection to the server. Check your internet and try again.",
+    "forbidden": "You don't have permission to do this.",
+    "conflict": "Someone else changed this record. Reload to see the latest version.",
+    "notFound": "Page not found",
+    "notFoundText": "The page you are looking for does not exist.",
+    "accessDenied": "Access denied",
+    "accessDeniedText": "Your role doesn't allow you to open this page.",
+    "backHome": "Back to dashboard",
+    "configMissing": "Supabase is not configured",
+    "configMissingText": "Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in .env.local (see README), then restart the app.",
+    "retry": "Retry"
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "today": "Today",
+    "products": "Products in catalogue",
+    "suppliers": "Active suppliers",
+    "ordersToday": "Orders to place today",
+    "ordersTodayEmpty": "No supplier takes orders today.",
+    "orderBy": "Order by {{time}}",
+    "deliveryOn": "Delivery {{date}}",
+    "cutoffPassed": "Cut-off passed",
+    "orderCreated": "Order {{number}} · {{status}}",
+    "upcoming": "Upcoming deliveries",
+    "upcomingEmpty": "No deliveries expected.",
+    "activity": "Recent activity",
+    "activityEmpty": "Nothing has happened yet.",
+    "quickActions": "Quick actions",
+    "system": "System"
+  },
+  "status": {
+    "draft": "Draft",
+    "confirmed": "Confirmed",
+    "sent": "Sent",
+    "partially_received": "Partially received",
+    "received": "Received",
+    "cancelled": "Cancelled"
+  },
+  "activity": {
+    "insert": "created",
+    "update": "updated",
+    "delete": "deleted",
+    "entities": {
+      "orders": "order",
+      "order_items": "order line",
+      "products": "product",
+      "suppliers": "supplier",
+      "supplier_order_schedules": "supplier schedule",
+      "product_categories": "category",
+      "weekly_consumption_plans": "weekly plan",
+      "plan_overrides": "plan change",
+      "stock_checks": "stock check",
+      "goods_receipts": "goods receipt",
+      "cafe_members": "team member"
+    }
+  },
+  "weekdays": { "1": "Monday", "2": "Tuesday", "3": "Wednesday", "4": "Thursday", "5": "Friday", "6": "Saturday", "7": "Sunday" },
+  "common": { "loading": "Loading…", "someone": "Someone", "system": "System" }
+}
