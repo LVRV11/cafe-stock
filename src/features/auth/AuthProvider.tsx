@@ -24,13 +24,25 @@ export type AuthState =
   | { status: 'error'; error: unknown }
   // Signed in, but not usable: no active cafe membership or deactivated.
   | { status: 'blocked'; reason: 'noMembership' | 'inactive'; session: Session }
-  | { status: 'ready'; session: Session; profile: Profile; membership: Membership }
+  | { status: 'ready'; session: Session; profile: Profile; membership: Membership; memberships: Membership[] }
 
 export interface AuthContextValue {
   state: AuthState
   signIn: (email: string, password: string) => Promise<{ error: string | null }>
   signOut: () => Promise<void>
   reload: () => void
+  /** Switches the current cafe (for users who belong to several). */
+  switchCafe: (cafeId: string) => void
+}
+
+const CAFE_KEY = 'cafe-stock.cafeId'
+
+function storedCafeId(): string | null {
+  try {
+    return localStorage.getItem(CAFE_KEY)
+  } catch {
+    return null
+  }
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null)
@@ -45,24 +57,29 @@ async function loadAccount(session: Session): Promise<AuthState> {
   if (pErr) throw pErr
   if (profile && !profile.is_active) return { status: 'blocked', reason: 'inactive', session }
 
-  // One cafe for now; if there are several, the first active one is used.
   const { data: members, error: mErr } = await supabase
     .from('cafe_members')
     .select('role, cafe_id, cafes(name, timezone)')
     .eq('user_id', userId)
     .eq('is_active', true)
     .order('created_at')
-    .limit(1)
   if (mErr) throw mErr
-  const m = members?.[0]
-  if (!profile || !m) return { status: 'blocked', reason: 'noMembership', session }
-  const cafe = m.cafes as unknown as { name: string; timezone: string }
+  const memberships: Membership[] = (members ?? []).map((m) => {
+    const cafe = m.cafes as unknown as { name: string; timezone: string }
+    return { cafeId: m.cafe_id, cafeName: cafe.name, timezone: cafe.timezone, role: m.role as Role }
+  })
+  memberships.sort((a, b) => a.cafeName.localeCompare(b.cafeName))
+  // The cafe chosen last time on this device, otherwise the first one.
+  const stored = storedCafeId()
+  const membership = memberships.find((m) => m.cafeId === stored) ?? memberships[0]
+  if (!profile || !membership) return { status: 'blocked', reason: 'noMembership', session }
 
   return {
     status: 'ready',
     session,
     profile: { id: profile.id, fullName: profile.full_name, email: profile.email, isActive: profile.is_active },
-    membership: { cafeId: m.cafe_id, cafeName: cafe.name, timezone: cafe.timezone, role: m.role as Role },
+    membership,
+    memberships,
   }
 }
 
@@ -108,6 +125,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const reload = useCallback(() => setReloadKey((k) => k + 1), [])
 
-  const value = useMemo(() => ({ state, signIn, signOut, reload }), [state, signIn, signOut, reload])
+  const switchCafe = useCallback((cafeId: string) => {
+    try {
+      localStorage.setItem(CAFE_KEY, cafeId)
+    } catch {
+      // Private mode: the choice just isn't remembered.
+    }
+    setState((s) => {
+      if (s.status !== 'ready') return s
+      const next = s.memberships.find((m) => m.cafeId === cafeId)
+      if (!next || next.cafeId === s.membership.cafeId) return s
+      return { ...s, membership: next }
+    })
+    // Cached data belongs to the previous cafe.
+    queryClient.clear()
+  }, [])
+
+  const value = useMemo(
+    () => ({ state, signIn, signOut, reload, switchCafe }),
+    [state, signIn, signOut, reload, switchCafe],
+  )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
