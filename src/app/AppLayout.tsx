@@ -1,8 +1,9 @@
 import { LogOut, Menu } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { NavLink, Outlet } from 'react-router'
+import { NavLink, Outlet, useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { hasAtLeast } from '@/features/auth/roles'
 import { useAccount, useAuth } from '@/features/auth/useAuth'
@@ -37,6 +38,41 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   )
 }
 
+function CafeSwitcher({ onSwitch }: { onSwitch?: () => void }) {
+  const { t } = useTranslation()
+  const { membership, memberships } = useAccount()
+  const { switchCafe } = useAuth()
+  const navigate = useNavigate()
+  if (memberships.length < 2) return null
+  return (
+    <div className="mb-4">
+      <Select
+        value={membership.cafeId}
+        onValueChange={(id) => {
+          switchCafe(id)
+          // The open page may show something that belongs to the other cafe.
+          void navigate('/')
+          onSwitch?.()
+        }}
+      >
+        <SelectTrigger
+          aria-label={t('nav.cafe')}
+          className="w-full border-white/20 bg-sidebar-accent text-white [&_svg]:text-white/70"
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {memberships.map((m) => (
+            <SelectItem key={m.cafeId} value={m.cafeId}>
+              {m.cafeName}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  )
+}
+
 function AccountBox() {
   const { t } = useTranslation()
   const { profile, membership } = useAccount()
@@ -68,6 +104,7 @@ export function AppLayout() {
       <aside className="no-print sticky top-0 hidden h-svh flex-col justify-between bg-sidebar p-4 lg:flex">
         <div>
           <div className="mb-6 px-3 text-base font-semibold tracking-wide text-white">{t('app.name')}</div>
+          <CafeSwitcher />
           <NavLinks />
         </div>
         <AccountBox />
@@ -87,7 +124,10 @@ export function AppLayout() {
               <SheetTitle className="text-white">{t('app.name')}</SheetTitle>
             </SheetHeader>
             <div className="flex h-full flex-col justify-between pb-6">
-              <NavLinks onNavigate={() => setOpen(false)} />
+              <div>
+                <CafeSwitcher onSwitch={() => setOpen(false)} />
+                <NavLinks onNavigate={() => setOpen(false)} />
+              </div>
               <AccountBox />
             </div>
           </SheetContent>

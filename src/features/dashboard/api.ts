@@ -40,6 +40,8 @@ export function useOrdersDueToday(cafeId: string, timezone: string) {
         .eq('cafe_id', cafeId)
         .eq('is_active', true)
         .eq('supplier_order_schedules.order_weekday', weekday)
+        // Only the days we chose to order on, not every day the supplier allows.
+        .eq('supplier_order_schedules.we_order', true)
       if (error) throw error
 
       const slots = (data ?? []).flatMap((s) =>

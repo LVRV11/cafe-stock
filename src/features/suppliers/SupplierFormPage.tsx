@@ -18,6 +18,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { useSaveSupplier, useSupplier } from '@/features/catalogue/api'
 import { deliveryWeekdayOf, leadDaysFor, WEEKDAYS } from '@/features/catalogue/types'
 import { useAccount } from '@/features/auth/useAuth'
+import { cn } from '@/lib/utils'
 import { errorMessage } from '@/lib/errors'
 
 const timeRe = /^([01]\d|2[0-3]):[0-5]\d$/
@@ -46,6 +47,7 @@ export function SupplierFormPage() {
           order_weekday: z.coerce.number<string>().int().min(1).max(7),
           delivery_weekday: z.coerce.number<string>().int().min(1).max(7),
           cutoff_time: z.string().refine((v) => v === '' || timeRe.test(v), t('validation.time')),
+          we_order: z.boolean(),
         }),
       )
       .superRefine((slots, ctx) => {
@@ -88,6 +90,7 @@ export function SupplierFormPage() {
           order_weekday: String(x.order_weekday),
           delivery_weekday: String(deliveryWeekdayOf(x)),
           cutoff_time: x.cutoff_time ? normaliseTime(x.cutoff_time) : '',
+          we_order: x.we_order,
         })),
     })
   }, [supplier.data, reset])
@@ -111,6 +114,7 @@ export function SupplierFormPage() {
           order_weekday: s.order_weekday as Weekday,
           lead_days: leadDaysFor(s.order_weekday as Weekday, s.delivery_weekday as Weekday),
           cutoff_time: s.cutoff_time || null,
+          we_order: s.we_order,
         })),
       })
       toast.success(t('common.saved'))
@@ -180,8 +184,12 @@ export function SupplierFormPage() {
             const o = Number(watch(`slots.${i}.order_weekday`))
             const d = Number(watch(`slots.${i}.delivery_weekday`))
             const nextWeek = o === d
+            const weOrder = watch(`slots.${i}.we_order`)
             return (
-              <div key={f.id} className="grid grid-cols-[1fr_1fr_auto] items-end gap-2 rounded-md border p-3 sm:grid-cols-[1fr_1fr_8rem_auto]">
+              <div key={f.id} className={cn(
+                'grid grid-cols-[1fr_1fr_auto] items-end gap-2 rounded-md border p-3 sm:grid-cols-[1fr_1fr_8rem_auto]',
+                weOrder && 'border-red-600/60 bg-red-50',
+              )}>
                 <Field label={t('suppliers.orderDay')} error={errors.slots?.[i]?.order_weekday?.message}>
                   <NativeSelect {...register(`slots.${i}.order_weekday`)}>
                     {WEEKDAYS.map((w) => <option key={w} value={w}>{t(`weekdays.${w}`)}</option>)}
@@ -201,11 +209,18 @@ export function SupplierFormPage() {
                   className="row-start-1 col-start-3 sm:col-start-4">
                   <Trash2 className="size-4" />
                 </Button>
+                <label className={cn('col-span-full flex items-center gap-3 text-sm', weOrder && 'font-bold text-red-700')}>
+                  <Switch
+                    checked={weOrder}
+                    onCheckedChange={(v) => setValue(`slots.${i}.we_order`, v, { shouldDirty: true })}
+                  />
+                  {t('suppliers.weOrder')}
+                </label>
               </div>
             )
           })}
           <Button type="button" variant="outline" size="sm"
-            onClick={() => slots.append({ order_weekday: '1', delivery_weekday: '2', cutoff_time: '' })}>
+            onClick={() => slots.append({ order_weekday: '1', delivery_weekday: '2', cutoff_time: '', we_order: true })}>
             <Plus className="size-4" /> {t('suppliers.addSlot')}
           </Button>
         </CardContent>

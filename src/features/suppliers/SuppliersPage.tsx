@@ -10,7 +10,7 @@ import { useSuppliers } from '@/features/catalogue/api'
 import { hasAtLeast } from '@/features/auth/roles'
 import { useAccount } from '@/features/auth/useAuth'
 import { normaliseTime } from '@domain'
-import { scheduleSummary } from './scheduleText'
+import { ScheduleSummary } from './scheduleText'
 
 export function SuppliersPage() {
   const { t } = useTranslation()
@@ -34,6 +34,9 @@ export function SuppliersPage() {
           )
         }
       />
+      <p className="mb-3 text-sm text-muted-foreground">
+        <span className="font-bold text-red-700">{t('suppliers.legendWeOrder')}</span> · {t('suppliers.legendOther')}
+      </p>
       <Card className="py-0">
         <QueryState query={suppliers}>
           {(rows) =>
@@ -58,7 +61,7 @@ export function SuppliersPage() {
                       onClick={isAdmin ? () => navigate(`/suppliers/${s.id}`) : undefined}
                     >
                       <TableCell className="font-medium">{s.name}</TableCell>
-                      <TableCell className="whitespace-normal">{scheduleSummary(t, s.supplier_order_schedules)}</TableCell>
+                      <TableCell className="whitespace-normal"><ScheduleSummary t={t} slots={s.supplier_order_schedules} /></TableCell>
                       <TableCell>{normaliseTime(s.default_cutoff_time)}</TableCell>
                       <TableCell className="hidden whitespace-normal text-muted-foreground md:table-cell">
                         {[s.contact_name, s.phone, s.email].filter(Boolean).join(' · ')}

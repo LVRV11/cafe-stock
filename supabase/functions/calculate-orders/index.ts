@@ -67,7 +67,7 @@ Deno.serve(async (req) => {
 
     let suppliersQuery = supabase
       .from('suppliers')
-      .select('id, name, default_cutoff_time, min_order_amount, supplier_order_schedules(order_weekday, cutoff_time, lead_days)')
+      .select('id, name, default_cutoff_time, min_order_amount, supplier_order_schedules(order_weekday, cutoff_time, lead_days, we_order)')
       .eq('cafe_id', cafeId)
       .eq('is_active', true);
     if (body.supplier_ids?.length) suppliersQuery = suppliersQuery.in('id', body.supplier_ids);
@@ -128,7 +128,9 @@ Deno.serve(async (req) => {
 
     const result = [];
     for (const s of suppliersRes.data ?? []) {
-      const slots: ScheduleSlot[] = (s.supplier_order_schedules ?? []).map((x) => ({
+      // Only the days we chose to order on: the order must last until the next
+      // of those, not until the next day the supplier would accept an order.
+      const slots: ScheduleSlot[] = (s.supplier_order_schedules ?? []).filter((x) => x.we_order).map((x) => ({
         orderWeekday: x.order_weekday as Weekday,
         cutoffTime: normaliseTime(x.cutoff_time ?? s.default_cutoff_time),
         leadDays: x.lead_days,
