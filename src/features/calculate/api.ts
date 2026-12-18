@@ -79,6 +79,7 @@ export function useCalculation(cafeId: string, timezone: string, check: { id: st
           slots: s.supplier_order_schedules ?? [],
         })),
         stock,
+        assumePastDeliveriesArrived: true,
         weeklyPlan: (plansRes.data ?? []).map((p) => ({ ...p, qty: Number(p.qty) })),
         overrides: (overridesRes.data ?? []).map((o) => ({ ...o, qty: Number(o.qty) })),
         incoming: (incomingRes.data ?? []) as { order_id: string; order_number: string; product_id: string; expected_delivery_date: string; outstanding_qty: number }[],

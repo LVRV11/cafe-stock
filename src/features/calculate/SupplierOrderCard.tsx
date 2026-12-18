@@ -1,5 +1,5 @@
 import { AlertTriangle, ChevronDown, ChevronRight } from 'lucide-react'
-import { Fragment, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
@@ -13,7 +13,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { errorMessage } from '@/lib/errors'
 import { formatShortDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { displayStatus, ShareButtons } from '@/features/orders/OrdersPage'
+import { orderText, type OrderLineForText } from '@/features/orders/orderText'
 import { useConfirmOrder, useSaveDraft, type ExistingOrder } from './api'
+
+export interface CardList { supplierName: string; deliveryDate: string; lines: OrderLineForText[] }
 import { Explanation, fmtQty, Warnings } from './Explanation'
 
 const QTY_RE = /^\d{0,9}([.,]\d{0,3})?$/
@@ -24,7 +28,9 @@ function parseQty(raw: string): number | null {
 }
 const money = (n: number) => `€${n.toFixed(2)}`
 
-export function SupplierOrderCard({ rec, today, cafeId, stockCheckId, existing, isAdmin }: {
+export function SupplierOrderCard({ rec, today, cafeId, stockCheckId, existing, isAdmin, onList }: {
+  /** Reports the current quantities so the page can build one combined list. */
+  onList?: (supplierId: string, list: CardList | null) => void
   rec: RecSupplier
   today: string
   cafeId: string
@@ -51,6 +57,22 @@ export function SupplierOrderCard({ rec, today, cafeId, stockCheckId, existing, 
     Object.fromEntries((draft?.order_items ?? []).filter((i) => i.adjust_reason).map((i) => [i.product_id, i.adjust_reason!])))
   const [open, setOpen] = useState<string | null>(null)
   const [savedDraft, setSavedDraft] = useState<{ id: string; number: string; version: number } | null>(null)
+
+  const list: CardList | null = rec.error ? null : {
+    supplierName: rec.supplier_name,
+    deliveryDate: rec.delivery_date!,
+    lines: rec.lines.map((l) => ({
+      name: l.product_name, unit: l.unit, packSize: l.calculation.packSize,
+      qty: parseQty(finals[l.product_id] ?? '') ?? 0,
+    })),
+  }
+  const listKey = JSON.stringify(list)
+  useEffect(() => {
+    onList?.(rec.supplier_id, list)
+    return () => onList?.(rec.supplier_id, null)
+    // listKey captures every change of the list
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [listKey, rec.supplier_id, onList])
 
   if (rec.error === 'no_schedule') {
     return (
@@ -135,7 +157,7 @@ export function SupplierOrderCard({ rec, today, cafeId, stockCheckId, existing, 
         </p>
         {placed.map((o) => (
           <p key={o.id} className="flex items-center gap-2 text-sm">
-            <StatusBadge status={o.status} /> {t('calc.alreadyOrdered', { number: o.number, date: formatShortDate(o.expected_delivery_date) })}
+            <StatusBadge status={displayStatus(o, today)} /> {t('calc.alreadyOrdered', { number: o.number, date: formatShortDate(o.expected_delivery_date) })}
           </p>
         ))}
         {draftNumber && <p className="text-sm text-muted-foreground">{t('calc.draftExists', { number: draftNumber })}</p>}
@@ -147,8 +169,8 @@ export function SupplierOrderCard({ rec, today, cafeId, stockCheckId, existing, 
             <TableRow>
               <TableHead className="min-w-40">{t('products.name')}</TableHead>
               <TableHead className="text-right">{t('calc.stock')}</TableHead>
-              <TableHead className="text-right">{t('calc.atDelivery')}</TableHead>
-              <TableHead className="text-right">{t('calc.need')}</TableHead>
+              <TableHead className="hidden text-right sm:table-cell">{t('calc.atDelivery')}</TableHead>
+              <TableHead className="hidden text-right sm:table-cell">{t('calc.need')}</TableHead>
               <TableHead className="text-right">{t('calc.recommended')}</TableHead>
               <TableHead className="w-32 text-right">{t('calc.final')}</TableHead>
             </TableRow>
@@ -173,8 +195,8 @@ export function SupplierOrderCard({ rec, today, cafeId, stockCheckId, existing, 
                       </button>
                     </TableCell>
                     <TableCell className="text-right tabular-nums">{fmtQty(c.stockAtCheck)}</TableCell>
-                    <TableCell className="text-right tabular-nums">{fmtQty(c.expectedStockAtDelivery)}</TableCell>
-                    <TableCell className="text-right tabular-nums">{fmtQty(c.windowNeed + c.safetyStock)}</TableCell>
+                    <TableCell className="hidden text-right tabular-nums sm:table-cell">{fmtQty(c.expectedStockAtDelivery)}</TableCell>
+                    <TableCell className="hidden text-right tabular-nums sm:table-cell">{fmtQty(c.windowNeed + c.safetyStock)}</TableCell>
                     <TableCell className="text-right tabular-nums">
                       <span className="font-medium">{fmtQty(c.recommendedQty)}</span> <span className="text-xs">{u}</span>
                       {c.packs > 0 && <div className="text-xs text-muted-foreground">{t('calc.packsOf', { packs: c.packs, pack: fmtQty(c.packSize) })}</div>}
@@ -229,7 +251,8 @@ export function SupplierOrderCard({ rec, today, cafeId, stockCheckId, existing, 
           {belowMin && <span className="ml-2 text-destructive">{t('calc.belowMin', { min: money(rec.min_order_amount!) })}</span>}
           {invalid && <span className="ml-2 text-destructive">{t('calc.invalid')}</span>}
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          {list && <ShareButtons text={orderText(list)} disabled={invalid || !anyQty} />}
           <Button variant="outline" disabled={busy || invalid} onClick={() => void onSave()}>
             {saveDraft.isPending && !confirm.isPending ? t('common.saving') : t('calc.saveDraft')}
           </Button>

@@ -3,6 +3,7 @@ import { DashboardPage } from '@/features/dashboard/DashboardPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { ProtectedRoute } from '@/features/auth/ProtectedRoute'
 import { CalculatePage } from '@/features/calculate/CalculatePage'
+import { OrdersPage } from '@/features/orders/OrdersPage'
 import { StockCheckPage } from '@/features/stock/StockCheckPage'
 import { WeeklyPlanPage } from '@/features/plan/WeeklyPlanPage'
 import { CategoriesPage } from '@/features/products/CategoriesPage'
@@ -27,6 +28,7 @@ export const router = createBrowserRouter([
       { index: true, element: <DashboardPage /> },
       { path: 'stock-check', element: <StockCheckPage /> },
       { path: 'calculate', element: <ProtectedRoute minRole="manager"><CalculatePage /></ProtectedRoute> },
+      { path: 'orders', element: <ProtectedRoute minRole="manager"><OrdersPage /></ProtectedRoute> },
       { path: 'products', element: <ProductsPage /> },
       { path: 'categories', element: adminOnly(<CategoriesPage />) },
       { path: 'suppliers', element: <SuppliersPage /> },

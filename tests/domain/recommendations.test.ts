@@ -75,3 +75,15 @@ describe('buildRecommendations', () => {
     expect(buildRecommendations(input).map((r) => r.supplier_id)).toEqual(['A', 'B']);
   });
 });
+
+describe('past deliveries', () => {
+  it('are treated as arrived when receipts are not recorded', () => {
+    const input = base();
+    input.incoming = [{ product_id: 'chicken', expected_delivery_date: '2026-12-12', outstanding_qty: 10, order_number: 'OLD' }];
+    const warned = buildRecommendations(input)[0].lines[0].calculation;
+    expect(warned.warnings.map((w) => w.code)).toEqual(['overdue_delivery_ignored']);
+    const quiet = buildRecommendations({ ...input, assumePastDeliveriesArrived: true })[0].lines[0].calculation;
+    expect(quiet.warnings).toEqual([]);
+    expect(quiet.recommendedQty).toBe(warned.recommendedQty);
+  });
+});

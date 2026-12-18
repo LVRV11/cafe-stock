@@ -8,6 +8,9 @@ const styles: Record<string, string> = {
   partially_received: 'bg-warning/25 text-accent-foreground',
   received: 'bg-success/15 text-success',
   cancelled: 'bg-destructive/10 text-destructive',
+  ordered: 'bg-primary/10 text-primary',
+  arriving_today: 'bg-accent/50 text-accent-foreground',
+  delivered: 'bg-success/15 text-success',
 }
 
 export function StatusBadge({ status }: { status: string }) {

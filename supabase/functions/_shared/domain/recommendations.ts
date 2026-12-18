@@ -36,6 +36,12 @@ export interface RecInput {
   stock: { product: RecProductRow; qty: number }[];
   weeklyPlan: { product_id: string; weekday: number; qty: number }[];
   overrides: { product_id: string; date: string; qty: number }[];
+  /**
+   * true = an order whose delivery date has passed is treated as delivered:
+   * its goods are in the counted stock. Used when receipts are not recorded
+   * in the app (the morning count is the source of truth).
+   */
+  assumePastDeliveriesArrived?: boolean;
   incoming: { order_id?: string; order_number?: string; product_id: string; expected_delivery_date: string; outstanding_qty: number }[];
 }
 
@@ -77,6 +83,7 @@ export function buildRecommendations(input: RecInput): RecSupplier[] {
   }
   const incoming = new Map<string, IncomingDelivery[]>();
   for (const i of input.incoming) {
+    if (input.assumePastDeliveriesArrived && i.expected_delivery_date < input.now.date) continue;
     const list = incoming.get(i.product_id) ?? [];
     list.push({
       orderId: i.order_id,

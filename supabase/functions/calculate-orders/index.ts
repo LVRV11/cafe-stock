@@ -90,6 +90,7 @@ Deno.serve(async (req) => {
       stockCountedBeforeService: cafe.stock_check_timing === 'before_service',
       suppliers: (suppliersRes.data ?? []).map((s) => ({ ...s, slots: s.supplier_order_schedules ?? [] })),
       stock,
+      assumePastDeliveriesArrived: true,
       weeklyPlan: plansRes.data ?? [],
       overrides: overrides ?? [],
       incoming: incomingRes.data ?? [],

@@ -1,5 +1,5 @@
 import { RefreshCw } from 'lucide-react'
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { toLocalDateTime } from '@domain'
@@ -11,7 +11,9 @@ import { hasAtLeast } from '@/features/auth/roles'
 import { useAccount } from '@/features/auth/useAuth'
 import { useStockChecksOn } from '@/features/stock/api'
 import { useCalculation } from './api'
-import { SupplierOrderCard } from './SupplierOrderCard'
+import { ShareButtons } from '@/features/orders/OrdersPage'
+import { ordersText } from '@/features/orders/orderText'
+import { SupplierOrderCard, type CardList } from './SupplierOrderCard'
 
 export function CalculatePage() {
   const { t } = useTranslation()
@@ -23,6 +25,13 @@ export function CalculatePage() {
   const calc = useCalculation(membership.cafeId, membership.timezone,
     done ? { id: done.id, completed_at: done.completed_at! } : undefined)
   const [tab, setTab] = useState<'today' | 'all' | null>(null)
+  const [lists, setLists] = useState<Record<string, CardList>>({})
+  const onList = useCallback((id: string, list: CardList | null) => {
+    setLists((m) => {
+      if (!list) { const n = { ...m }; delete n[id]; return n }
+      return JSON.stringify(m[id]) === JSON.stringify(list) ? m : { ...m, [id]: list }
+    })
+  }, [])
 
   const time = (d: Date) => d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: membership.timezone })
 
@@ -56,12 +65,23 @@ export function CalculatePage() {
               return (
                 <div className="space-y-4">
                   {draft && <p className="rounded-md bg-accent/30 px-3 py-2 text-sm">{t('calc.newerDraft')} <Link className="underline" to="/stock-check">{t('calc.continueCheck')}</Link></p>}
-                  <Tabs value={active} onValueChange={(v) => setTab(v as 'today' | 'all')}>
-                    <TabsList>
-                      <TabsTrigger value="today">{t('calc.tabToday', { count: dueToday.length })}</TabsTrigger>
-                      <TabsTrigger value="all">{t('calc.tabAll', { count: data.suppliers.length })}</TabsTrigger>
-                    </TabsList>
-                  </Tabs>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Tabs value={active} onValueChange={(v) => setTab(v as 'today' | 'all')}>
+                      <TabsList>
+                        <TabsTrigger value="today">{t('calc.tabToday', { count: dueToday.length })}</TabsTrigger>
+                        <TabsTrigger value="all">{t('calc.tabAll', { count: data.suppliers.length })}</TabsTrigger>
+                      </TabsList>
+                    </Tabs>
+                    {(() => {
+                      const parts = shown.map((r) => lists[r.supplier_id]).filter((l): l is CardList => !!l && l.lines.some((x) => x.qty > 0))
+                      return (
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm text-muted-foreground">{t('calc.fullList', { count: parts.length })}</span>
+                          <ShareButtons text={ordersText(parts, t('orders.summaryTitle'))} disabled={!parts.length} />
+                        </div>
+                      )
+                    })()}
+                  </div>
                   {shown.length === 0 && (
                     <p className="rounded-md border bg-card p-6 text-center text-sm text-muted-foreground">
                       {active === 'today' ? t('calc.noneToday') : t('calc.none')}
@@ -72,6 +92,7 @@ export function CalculatePage() {
                       // Re-mount when the numbers change so inputs start from the new recommendation.
                       key={`${rec.supplier_id}:${rec.delivery_date}:${data.calculatedAt.getTime()}`}
                       rec={rec}
+                      onList={onList}
                       today={data.today}
                       cafeId={membership.cafeId}
                       stockCheckId={done.id}

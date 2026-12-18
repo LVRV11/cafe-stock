@@ -16,6 +16,8 @@ export function errorMessage(error: unknown): string {
   if (e.code === '23503') return i18n.t('errors.inUse')
   if (e.message === 'demo_already_loaded') return i18n.t('settings.demoAlreadyLoaded')
   if (e.message?.startsWith('missing_quantities')) return i18n.t('stock.missingError')
+  if (e.message === 'reason_required') return i18n.t('orders.reasonRequired')
+  if (e.message?.startsWith('invalid_transition')) return i18n.t('errors.forbidden')
   if (e.message === 'empty_order') return i18n.t('calc.emptyOrder')
   if (e.message?.startsWith('invalid_status')) return i18n.t('errors.conflict')
   if (e.message?.includes('start_stock_check') || e.message?.includes('Could not find the function')) return i18n.t('errors.migrationMissing')

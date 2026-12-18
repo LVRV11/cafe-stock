@@ -78,7 +78,10 @@
     "sent": "Sent",
     "partially_received": "Partially received",
     "received": "Received",
-    "cancelled": "Cancelled"
+    "cancelled": "Cancelled",
+    "ordered": "Ordered",
+    "arriving_today": "Arriving today",
+    "delivered": "Delivered"
   },
   "activity": {
     "insert": "created",
@@ -364,6 +367,39 @@
     "warn": {
       "shortage": "Not enough until delivery: short by {{qty}} {{unit}}. This order cannot fix that; consider buying some today.",
       "overdue": "Order {{number}} was expected on {{date}} ({{qty}}) but is not received. It is not counted; record the delivery or change its date."
-    }
+    },
+    "fullList_one": "Full list: {{count}} supplier",
+    "fullList_other": "Full list: {{count}} suppliers"
+  },
+  "orders": {
+    "title": "Orders",
+    "description": "What was ordered from whom. Place the order in the supplier's app; mark it here as confirmed so the next calculation counts it.",
+    "upcoming": "Upcoming",
+    "history": "History",
+    "emptyUpcoming": "No upcoming orders. Confirm an order on Calculate Orders.",
+    "emptyHistory": "No past orders yet.",
+    "orderedOn": "ordered {{date}}",
+    "deliveryOn": "delivery {{date}}",
+    "lines_one": "{{count}} item",
+    "lines_other": "{{count}} items",
+    "noLines": "No items.",
+    "changedFrom": "recommended {{qty}}",
+    "cancelReason": "Cancelled: {{reason}}",
+    "copy": "Copy",
+    "share": "Share",
+    "copied": "List copied. Paste it into the supplier's app or a chat.",
+    "copyFailed": "Could not copy. Select the text and copy it by hand.",
+    "summaryTitle": "Order list",
+    "moveDate": "Change delivery date",
+    "moveTitle": "Change the delivery date?",
+    "moveText": "Use this if the supplier moved the delivery. The calculation uses the new date.",
+    "moved": "Delivery date changed",
+    "cancel": "Cancel order",
+    "deleteDraft": "Delete draft",
+    "cancelTitle": "Cancel {{number}}?",
+    "cancelText": "The calculation will stop counting this order as coming. Write a short reason.",
+    "reasonPlaceholder": "Reason, e.g. supplier out of stock",
+    "reasonRequired": "Write a reason.",
+    "cancelled": "Order cancelled"
   }
 }
