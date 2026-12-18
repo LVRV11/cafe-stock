@@ -28,7 +28,8 @@ end $$;
 
 -- Order days (decided 2026-12-18). Every day the supplier accepts orders is
 -- kept; we_order marks the days we actually order on:
---   VHC, EFE, Kuyl, Komomeat, La Venta: Sun + Thu (delivered Mon and Fri)
+--   VHC, EFE, Kuyl, La Venta: Sun + Thu (delivered Mon and Fri)
+--   Komomeat: once a week on Thu (delivered Fri)
 --   V&S: once a week on Wed (delivered Fri)
 -- Tjin's and Printerette are left as they are (only when needed).
 -- Safe to run more than once.
@@ -47,7 +48,7 @@ begin
       when 'VHC'              then array[[7,1,1],[1,1,0],[2,1,0],[3,1,0],[4,1,1],[5,1,0]]
       when 'EFE'              then array[[7,1,1],[1,1,0],[2,1,0],[3,1,0],[4,1,1],[5,1,0]]
       when 'Kuyl disposables' then array[[7,1,1],[1,1,0],[2,1,0],[3,1,0],[4,1,1]]
-      when 'Komomeat'         then array[[7,1,1],[4,1,1]]
+      when 'Komomeat'         then array[[7,1,0],[4,1,1]]
       when 'La Venta'         then array[[7,1,1],[1,1,0],[2,1,0],[3,1,0],[4,1,1]]
       when 'V&S'              then array[[6,2,0],[1,2,0],[3,2,1]]
     end;
