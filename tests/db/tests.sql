@@ -328,3 +328,52 @@ do $$ declare r jsonb; pid uuid; begin
   assert (select count(*) from public.products where is_demo) = 0, 'demo products removed';
   assert (select count(*) from public.suppliers where is_demo) = 0, 'demo suppliers removed';
 end $$;
+
+-- Phase 3: stock check start / continue -----------------------------------------
+reset role;
+insert into public.suppliers (id, cafe_id, name) values
+  ('00000000-0000-0000-0000-0000000000e7', :cafe, 'S7'), ('00000000-0000-0000-0000-0000000000e8', :cafe, 'S8');
+insert into public.products (cafe_id, name, supplier_id, unit, pack_size) values
+  (:cafe, 'P7a', '00000000-0000-0000-0000-0000000000e7', 'kg', 1),
+  (:cafe, 'P7b', '00000000-0000-0000-0000-0000000000e7', 'kg', 1),
+  (:cafe, 'P8', '00000000-0000-0000-0000-0000000000e8', 'kg', 1);
+insert into public.products (cafe_id, name, supplier_id, unit, pack_size, is_active) values
+  (:cafe, 'P7 inactive', '00000000-0000-0000-0000-0000000000e7', 'kg', 1, false);
+set role authenticated;
+
+select set_config('request.jwt.claim.sub', :outsider, false);
+do $$ begin
+  begin
+    perform public.start_stock_check('00000000-0000-0000-0000-0000000000c1', null);
+    assert false, 'outsider cannot start a check';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+select set_config('request.jwt.claim.sub', :employee, false);
+do $$
+declare c1 public.stock_checks; c2 public.stock_checks; v int; n int;
+begin
+  c1 := public.start_stock_check('00000000-0000-0000-0000-0000000000c1', array['00000000-0000-0000-0000-0000000000e7']::uuid[]);
+  assert c1.status = 'draft' and c1.check_date = public.cafe_today('00000000-0000-0000-0000-0000000000c1');
+  assert (select count(*) from public.stock_check_items where stock_check_id = c1.id) = 2, 'active products of S7 only';
+  -- second start the same day continues the draft and adds the new supplier
+  c2 := public.start_stock_check('00000000-0000-0000-0000-0000000000c1', array['00000000-0000-0000-0000-0000000000e8']::uuid[]);
+  assert c2.id = c1.id, 'same draft continued';
+  assert (select count(*) from public.stock_check_items where stock_check_id = c1.id) = 3, 'S8 lines added';
+  assert array_length(c2.supplier_ids, 1) = 2;
+  -- employee fills in quantities (optimistic lock per line)
+  update public.stock_check_items set qty = 4 where stock_check_id = c1.id;
+  get diagnostics n = row_count;
+  assert n = 3, 'employee can count';
+  select version into v from public.stock_checks where id = c1.id;
+  c1 := public.complete_stock_check(c1.id, v);
+  assert c1.status = 'completed';
+  -- completed check is read-only for employees
+  update public.stock_check_items set qty = 9 where stock_check_id = c1.id;
+  get diagnostics n = row_count;
+  assert n = 0, 'completed check locked';
+  -- a new start after completion begins a fresh draft
+  c2 := public.start_stock_check('00000000-0000-0000-0000-0000000000c1', null);
+  assert c2.id <> c1.id and c2.status = 'draft', 'new draft after completion';
+end $$;

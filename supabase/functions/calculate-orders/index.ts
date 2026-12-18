@@ -5,17 +5,7 @@
 // It does not write anything: creating the draft order is a separate,
 // explicit step (RPC upsert_draft_order) after the user reviews the numbers.
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import {
-  buildPlanLookup,
-  calculateOrder,
-  findCoverageWindow,
-  type IncomingDelivery,
-  normaliseTime,
-  type ScheduleSlot,
-  toLocalDateTime,
-  type Weekday,
-  type WeeklyPlan,
-} from '../_shared/domain/index.ts';
+import { buildRecommendations, type RecProductRow, toLocalDateTime } from '../_shared/domain/index.ts';
 import { corsHeaders } from '../_shared/cors.ts';
 
 interface RequestBody {
@@ -91,87 +81,19 @@ Deno.serve(async (req) => {
       .gte('date', now.date);
     if (ovErr) throw ovErr;
 
-    const weekly = new Map<string, WeeklyPlan>();
-    for (const p of plansRes.data ?? []) {
-      const plan = weekly.get(p.product_id) ?? {};
-      plan[p.weekday as Weekday] = Number(p.qty);
-      weekly.set(p.product_id, plan);
-    }
-    const overridesByProduct = new Map<string, Record<string, number>>();
-    for (const o of overrides ?? []) {
-      const m = overridesByProduct.get(o.product_id) ?? {};
-      m[o.date] = Number(o.qty);
-      overridesByProduct.set(o.product_id, m);
-    }
-    const incomingByProduct = new Map<string, IncomingDelivery[]>();
-    for (const i of incomingRes.data ?? []) {
-      const list = incomingByProduct.get(i.product_id) ?? [];
-      list.push({
-        orderId: i.order_id,
-        orderNumber: i.order_number,
-        expectedDate: i.expected_delivery_date,
-        outstandingQty: Number(i.outstanding_qty),
-      });
-      incomingByProduct.set(i.product_id, list);
-    }
-
-    type Product = {
-      id: string; name: string; unit: string; supplier_id: string; pack_size: number;
-      min_order_qty: number; safety_stock: number; price_per_pack: number | null; is_active: boolean;
-    };
-    const stockByProduct = new Map<string, { qty: number; product: Product }>();
-    for (const it of itemsRes.data ?? []) {
-      const product = it.products as unknown as Product;
-      if (!product.is_active || it.qty === null) continue;
-      stockByProduct.set(product.id, { qty: Number(it.qty), product });
-    }
-
-    const result = [];
-    for (const s of suppliersRes.data ?? []) {
-      // Only the days we chose to order on: the order must last until the next
-      // of those, not until the next day the supplier would accept an order.
-      const slots: ScheduleSlot[] = (s.supplier_order_schedules ?? []).filter((x) => x.we_order).map((x) => ({
-        orderWeekday: x.order_weekday as Weekday,
-        cutoffTime: normaliseTime(x.cutoff_time ?? s.default_cutoff_time),
-        leadDays: x.lead_days,
-      }));
-      const window = findCoverageWindow(now, slots);
-      const products = [...stockByProduct.values()].filter((p) => p.product.supplier_id === s.id);
-      if (products.length === 0) continue;
-      if (!window) {
-        result.push({ supplier_id: s.id, supplier_name: s.name, error: 'no_schedule', lines: [] });
-        continue;
-      }
-      const lines = products.map(({ qty, product }) => {
-        const calc = calculateOrder({
-          today: now.date,
-          stockCountedBeforeService: cafe.stock_check_timing === 'before_service',
-          deliveryDate: window.deliveryDate,
-          nextDeliveryDate: window.nextDeliveryDate,
-          currentStock: qty,
-          plan: buildPlanLookup(weekly.get(product.id) ?? {}, overridesByProduct.get(product.id)),
-          incoming: incomingByProduct.get(product.id) ?? [],
-          safetyStock: Number(product.safety_stock),
-          packSize: Number(product.pack_size),
-          minOrderQty: Number(product.min_order_qty),
-        });
-        return { product_id: product.id, product_name: product.name, unit: product.unit,
-                 price_per_pack: product.price_per_pack, calculation: calc };
-      });
-      const estimatedTotal = lines.reduce(
-        (sum, l) => sum + (l.price_per_pack ?? 0) * l.calculation.packs, 0);
-      result.push({
-        supplier_id: s.id,
-        supplier_name: s.name,
-        order_date: window.current.orderDate,
-        cutoff_time: window.current.cutoffTime,
-        delivery_date: window.deliveryDate,
-        next_delivery_date: window.nextDeliveryDate,
-        estimated_total: Math.round(estimatedTotal * 100) / 100,
-        below_min_order_amount: s.min_order_amount != null && estimatedTotal > 0 && estimatedTotal < Number(s.min_order_amount),
-        lines,
-      });
-    }
+    type ProductRow = RecProductRow & { is_active: boolean };
+    const stock = (itemsRes.data ?? [])
+      .filter((it) => it.qty !== null && (it.products as unknown as ProductRow).is_active)
+      .map((it) => ({ product: it.products as unknown as ProductRow, qty: Number(it.qty) }));
+    const result = buildRecommendations({
+      now,
+      stockCountedBeforeService: cafe.stock_check_timing === 'before_service',
+      suppliers: (suppliersRes.data ?? []).map((s) => ({ ...s, slots: s.supplier_order_schedules ?? [] })),
+      stock,
+      weeklyPlan: plansRes.data ?? [],
+      overrides: overrides ?? [],
+      incoming: incomingRes.data ?? [],
+    });
 
     return json({ calculated_at: new Date().toISOString(), local_now: now, stock_check_id: check.id, suppliers: result });
   } catch (e) {
