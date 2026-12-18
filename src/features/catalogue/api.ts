@@ -3,7 +3,7 @@ import { supabase } from '@/lib/supabase'
 import type { Category, Product, ScheduleSlotRow, Supplier } from './types'
 
 const SUPPLIER_COLUMNS =
-  'id, cafe_id, name, contact_name, phone, email, notes, default_cutoff_time, min_order_amount, is_active, is_demo, version, supplier_order_schedules(id, order_weekday, lead_days, cutoff_time)'
+  'id, cafe_id, name, contact_name, phone, email, notes, default_cutoff_time, min_order_amount, is_active, is_demo, version, supplier_order_schedules(id, order_weekday, lead_days, cutoff_time, we_order)'
 
 /** Thrown when an optimistic-lock update matched no row: someone else saved first. */
 export class ConflictError extends Error {
@@ -70,6 +70,7 @@ export function useSaveSupplier(cafeId: string) {
           order_weekday: s.order_weekday,
           lead_days: s.lead_days,
           cutoff_time: s.cutoff_time || null,
+          we_order: s.we_order,
         })),
       })
       if (sErr) throw sErr

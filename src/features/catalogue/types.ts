@@ -9,6 +9,8 @@ export interface ScheduleSlotRow {
   order_weekday: Weekday
   lead_days: number
   cutoff_time: string | null
+  /** True = we actually order on this day (used by the calculator). */
+  we_order: boolean
 }
 
 export interface Supplier {

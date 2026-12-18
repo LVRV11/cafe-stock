@@ -302,6 +302,12 @@ do $$ declare r jsonb; pid uuid; begin
   perform public.save_supplier_schedule('00000000-0000-0000-0000-0000000000e1',
     '[{"order_weekday":2,"lead_days":2,"cutoff_time":"10:00"},{"order_weekday":4,"lead_days":1,"cutoff_time":null}]');
   assert (select count(*) from public.supplier_order_schedules where supplier_id = '00000000-0000-0000-0000-0000000000e1') = 2;
+  -- we_order defaults to true and is stored when given
+  assert (select bool_and(we_order) from public.supplier_order_schedules where supplier_id = '00000000-0000-0000-0000-0000000000e1'), 'we_order default';
+  perform public.save_supplier_schedule('00000000-0000-0000-0000-0000000000e1',
+    '[{"order_weekday":2,"lead_days":2,"we_order":false},{"order_weekday":4,"lead_days":1,"we_order":true}]');
+  assert (select array_agg(we_order order by order_weekday) from public.supplier_order_schedules
+          where supplier_id = '00000000-0000-0000-0000-0000000000e1') = array[false, true], 'we_order saved';
 
   -- weekly plan: stale value is reported, not overwritten
   select id into pid from public.products where name = '[DEMO] Chicken breast';

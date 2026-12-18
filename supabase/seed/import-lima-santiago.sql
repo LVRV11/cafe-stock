@@ -1,4 +1,5 @@
 -- Real suppliers, products and weekly plan for Lima and Santiago
+-- Needs migration 20261218000006_we_order.sql first.
 -- (from order.pages, 2026-12-18). Run once in the Supabase SQL Editor.
 --
 -- What it does:
@@ -287,38 +288,41 @@ begin
     (select count(*) from public.products where cafe_id = sant);
 end $$;
 
--- Our order days (decided 2026-12-18): Sun + Thu for VHC, EFE, Kuyl, Komomeat,
--- La Venta (delivered Mon and Fri: Mon covers Mon-Thu, Fri covers Fri-Sun);
--- V&S once a week on Wednesday (delivered Fri, covers Fri-Thu).
--- The calculator plans until the next order day in the schedule, so the
--- schedule must hold only the days we really order. Tjin's and Printerette
--- stay as they are (only when needed).
+-- Order days (decided 2026-12-18). Every day the supplier accepts orders is
+-- kept; we_order marks the days we actually order on:
+--   VHC, EFE, Kuyl, Komomeat, La Venta: Sun + Thu (delivered Mon and Fri)
+--   V&S: once a week on Wed (delivered Fri)
+-- Tjin's and Printerette are left as they are (only when needed).
+-- Safe to run more than once.
 do $$
 declare
   r record;
+  -- [order weekday (1 = Mon ... 7 = Sun), lead days, we order (1/0)]
+  v_slots int[][];
+  v_cut time;
 begin
   for r in
-    select s.id, s.cafe_id, s.name, s.notes from public.suppliers s join public.cafes c on c.id = s.cafe_id
+    select s.id, s.cafe_id, s.name from public.suppliers s join public.cafes c on c.id = s.cafe_id
     where c.name in ('Lima', 'Santiago') and s.name in ('VHC', 'EFE', 'Kuyl disposables', 'Komomeat', 'La Venta', 'V&S')
   loop
+    v_slots := case r.name
+      when 'VHC'              then array[[7,1,1],[1,1,0],[2,1,0],[3,1,0],[4,1,1],[5,1,0]]
+      when 'EFE'              then array[[7,1,1],[1,1,0],[2,1,0],[3,1,0],[4,1,1],[5,1,0]]
+      when 'Kuyl disposables' then array[[7,1,1],[1,1,0],[2,1,0],[3,1,0],[4,1,1]]
+      when 'Komomeat'         then array[[7,1,1],[4,1,1]]
+      when 'La Venta'         then array[[7,1,1],[1,1,0],[2,1,0],[3,1,0],[4,1,1]]
+      when 'V&S'              then array[[6,2,0],[1,2,0],[3,2,1]]
+    end;
     delete from public.supplier_order_schedules where supplier_id = r.id;
-    if r.name = 'V&S' then
-      insert into public.supplier_order_schedules (cafe_id, supplier_id, order_weekday, lead_days, cutoff_time)
-      values (r.cafe_id, r.id, 3, 2, '23:00');
-    else
-      insert into public.supplier_order_schedules (cafe_id, supplier_id, order_weekday, lead_days)
-      values (r.cafe_id, r.id, 7, 1), (r.cafe_id, r.id, 4, 1);
-    end if;
-    if coalesce(r.notes, '') not like '%Supplier accepts orders:%' then
-      update public.suppliers set notes = concat_ws(' ', notes, case r.name
-        when 'VHC' then 'Supplier accepts orders: Sun-Fri before 22:00, delivery next day. We order Sun and Thu.'
-        when 'EFE' then 'Supplier accepts orders: Sun-Fri before 18:00, delivery next day. We order Sun and Thu.'
-        when 'Kuyl disposables' then 'Supplier accepts orders: Sun-Thu, delivery next day. We order Sun and Thu.'
-        when 'Komomeat' then 'Supplier accepts orders: Sun and Thu, delivery next day. We order Sun and Thu.'
-        when 'La Venta' then 'Supplier accepts orders: Sun-Thu before 17:00, delivery next day. We order Sun and Thu.'
-        when 'V&S' then 'Supplier accepts orders: Sat before 14:00, Mon and Wed before 23:00, delivery 2 days later. We order once a week on Wed (delivery Fri).'
-      end) where id = r.id;
-    end if;
+    for i in 1 .. array_length(v_slots, 1) loop
+      -- V&S: Saturday orders close at 14:00 (the supplier default is 23:00).
+      v_cut := case when r.name = 'V&S' and v_slots[i][1] = 6 then '14:00'::time end;
+      insert into public.supplier_order_schedules (cafe_id, supplier_id, order_weekday, lead_days, cutoff_time, we_order)
+      values (r.cafe_id, r.id, v_slots[i][1], v_slots[i][2], v_cut, v_slots[i][3] = 1);
+    end loop;
+    -- Drop the note an earlier version of this file added; the schedule shows it now.
+    update public.suppliers set notes = nullif(trim(regexp_replace(notes, '\s*Supplier accepts orders:.*$', '')), '')
+     where id = r.id and notes like '%Supplier accepts orders:%';
   end loop;
 end $$;
 
