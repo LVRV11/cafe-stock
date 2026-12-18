@@ -212,8 +212,10 @@ begin
   perform pg_temp.prod(lima, s_vhc, c_other, 'Candles', 'pcs', 3, 'VHC: Bolsius twilight wit 104/99');
 
   -- Komomeat
-  p := pg_temp.prod(lima, s_komo, c_meat, 'Pork skewers', 'kg', 0, '5 kg on a weekday, 10 kg on a weekend day (Fri-Sun).');
-  perform pg_temp.plan(lima, p, array[5, 5, 5, 5, 10, 10, 10]);
+  p := pg_temp.prod(lima, s_komo, c_meat, 'Pork skewers 5 kg', 'pack', 0, 'Pack of 5 kg. One pack per weekday (Mon-Thu).');
+  perform pg_temp.plan(lima, p, array[1, 1, 1, 1, 0, 0, 0]);
+  p := pg_temp.prod(lima, s_komo, c_meat, 'Pork skewers 10 kg', 'pack', 0, 'Pack of 10 kg. One pack per day Fri-Sun.');
+  perform pg_temp.plan(lima, p, array[0, 0, 0, 0, 1, 1, 1]);
 
   -- EFE
   p := pg_temp.prod(lima, s_efe, c_meat, 'Chicken (EFE)', 'kg', 2, '2 kg on weekdays, 4 kg Fri-Sun, always 2 kg extra in stock.');
