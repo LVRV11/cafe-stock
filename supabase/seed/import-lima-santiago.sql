@@ -194,7 +194,8 @@ begin
   perform pg_temp.prod(lima, s_vhc, c_disp,  'Foil roll for fried chicken', 'pack', 1, 'VHC: Polyrol LDPE 30x24cm slagersrol. Counted in rolls.');
   perform pg_temp.prod(lima, s_vhc, c_dry,   'Flour tortillas 30 cm', 'pack', 4, 'VHC: Corny Bakers flour tortilla 30cm 12i 92g. For wraps.');
   perform pg_temp.prod(lima, s_vhc, c_spice, 'Salt', 'bottle', 1, 'VHC: Jozo zout');
-  perform pg_temp.prod(lima, s_vhc, c_dry,   'Olive oil', 'bottle', 1, 'VHC: Sabroso olijfolie pomace. Pico uses 250 g per recipe (not in the plan: bottle size unknown).');
+  p := pg_temp.prod(lima, s_vhc, c_dry,   'Olive oil', 'bottle', 1, 'VHC: Sabroso olijfolie pomace, 1 L bottle. Plan = 250 g (about 0.275 L) per pico recipe.');
+  perform pg_temp.plan(lima, p, array(select x * 0.275 from unnest(pico) x));
   perform pg_temp.prod(lima, s_vhc, c_dairy, 'Grated cheese', 'pack', 0.5, 'VHC: Tebben pizzatopping 5mm geraspt');
   p := pg_temp.prod(lima, s_vhc, c_sauce, 'Lime juice', 'bottle', 4, 'VHC: Polenghi limoensap (realime). Plan = 0.5 bottle per pico recipe.');
   perform pg_temp.plan(lima, p, array(select x * 0.5 from unnest(pico) x));
